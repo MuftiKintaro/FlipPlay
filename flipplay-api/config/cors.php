@@ -18,6 +18,7 @@ return [
     'paths' => ['api/*', 'sanctum/csrf-cookie'],
 
     'allowed_origins' => ['https://flipplay-frontend-wheat.vercel.app'],
+    'allowed_origins_patterns' => ['#^https://flipplay-frontend-.*-mufti-kintaro\.vercel\.app$#',],
 
     'allowed_origins_patterns' => [],
 
