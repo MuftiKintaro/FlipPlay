@@ -39,13 +39,13 @@
         <div id="status-message" class="loading">Memuat katalog media...</div>
         <div id="media-grid" class="media-grid"></div>
 
-        <!-- KATALOG EKSTERNAL: JIKAN API (MyAnimeList) -->
+        <!-- KATALOG EKSTERNAL: ANILIST API -->
         <div style="margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid #334155;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
-                    <h2 style="font-size: 1.4rem;">Eksplorasi Jikan (MyAnimeList)</h2>
+                    <h2 style="font-size: 1.4rem;">Eksplorasi AniList</h2>
                     <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 0.25rem;">
-                        Rekomendasi Top Anime, Manga, dan Anime Movie langsung dari API eksternal.
+                        Rekomendasi Top Anime, Manga, dan Anime Movie langsung dari AniList API.
                     </p>
                 </div>
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
@@ -55,7 +55,7 @@
                 </div>
             </div>
 
-            <div id="jikan-status" class="loading">Memuat data dari Jikan API...</div>
+            <div id="jikan-status" class="loading">Memuat data dari AniList API...</div>
             <div id="jikan-grid" class="media-grid"></div>
         </div>
     </div>
@@ -274,7 +274,7 @@
 
         async function loadJikan(category = 'anime') {
             jikanStatus.className = 'loading';
-            jikanStatus.textContent = 'Memuat data dari Jikan API...';
+            jikanStatus.textContent = 'Memuat data dari AniList API...';
             jikanGrid.innerHTML = '';
 
             try {
@@ -283,7 +283,7 @@
                 });
 
                 if (!response.ok) {
-                    throw new Error('Gagal mengambil data dari Jikan API.');
+                    throw new Error('Gagal mengambil data dari AniList API.');
                 }
 
                 const result = await response.json();
@@ -291,7 +291,7 @@
 
                 if (items.length === 0) {
                     jikanStatus.className = 'loading';
-                    jikanStatus.textContent = 'Data Jikan belum tersedia saat ini.';
+                    jikanStatus.textContent = 'Data AniList belum tersedia saat ini.';
                     return;
                 }
 
@@ -309,14 +309,14 @@
                         </div>
                         <div class="media-actions">
                             <a href="${escapeHtml(item.source_url || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="width: 100%; text-align: center;">
-                                Lihat di MyAnimeList
+                                Lihat di AniList
                             </a>
                         </div>
                     </div>
                 `).join('');
             } catch (error) {
                 jikanStatus.className = 'alert alert-error';
-                jikanStatus.textContent = 'Gagal memuat data dari Jikan API. Silakan coba beberapa saat lagi.';
+                jikanStatus.textContent = 'Gagal memuat data dari AniList API. Silakan coba beberapa saat lagi.';
             }
         }
 
