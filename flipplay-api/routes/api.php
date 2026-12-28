@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\JikanController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,14 @@ Route::prefix('auth')->group(function () {
 
 Route::get('/media', [MediaController::class, 'index']);
 Route::get('/media/{media}', [MediaController::class, 'show']);
+
+// External API: Jikan (MyAnimeList)
+Route::prefix('jikan')->group(function () {
+    Route::get('/anime', [JikanController::class, 'anime']);
+    Route::get('/manga', [JikanController::class, 'manga']);
+    Route::get('/movies', [JikanController::class, 'movies']);
+    Route::get('/search', [JikanController::class, 'search']);
+});
 
 /*
 |--------------------------------------------------------------------------

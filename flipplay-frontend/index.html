@@ -16,6 +16,7 @@
     </nav>
 
     <div class="container">
+        <!-- KATALOG INTERNAL FLIPPLAY (MySQL) -->
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
             <div>
                 <h1 style="font-size: 1.6rem;">Katalog FlipPlay</h1>
@@ -37,6 +38,26 @@
         <div id="action-alert" class="alert hidden" style="margin-top: 1rem;"></div>
         <div id="status-message" class="loading">Memuat katalog media...</div>
         <div id="media-grid" class="media-grid"></div>
+
+        <!-- KATALOG EKSTERNAL: JIKAN API (MyAnimeList) -->
+        <div style="margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid #334155;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.4rem;">Eksplorasi Jikan (MyAnimeList)</h2>
+                    <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 0.25rem;">
+                        Rekomendasi Top Anime, Manga, dan Anime Movie langsung dari API eksternal.
+                    </p>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button class="btn btn-primary jikan-tab" data-category="anime">Top Anime</button>
+                    <button class="btn btn-secondary jikan-tab" data-category="manga">Top Manga</button>
+                    <button class="btn btn-secondary jikan-tab" data-category="movies">Anime Movie</button>
+                </div>
+            </div>
+
+            <div id="jikan-status" class="loading">Memuat data dari Jikan API...</div>
+            <div id="jikan-grid" class="media-grid"></div>
+        </div>
     </div>
 
     <script src="config.js"></script>
@@ -48,12 +69,21 @@
         const searchInput = document.getElementById('search-input');
         const searchBtn = document.getElementById('search-btn');
 
+        const jikanGrid = document.getElementById('jikan-grid');
+        const jikanStatus = document.getElementById('jikan-status');
+        const jikanTabs = document.querySelectorAll('.jikan-tab');
+
         let currentUser = null;
 
         function escapeHtml(value) {
             const div = document.createElement('div');
             div.textContent = value ?? '';
             return div.innerHTML;
+        }
+
+        function truncateText(text, maxLength = 120) {
+            const str = String(text ?? 'Tidak ada sinopsis.');
+            return str.length > maxLength ? str.slice(0, maxLength).trim() + '...' : str;
         }
 
         function showActionAlert(message, type = 'success') {
@@ -131,7 +161,6 @@
                 return;
             }
 
-            // Pastikan data user (ID) sudah tersedia
             if (!currentUser) {
                 try {
                     const meRes = await fetch(`${API_BASE_URL}/me`, {
@@ -243,6 +272,67 @@
             }
         }
 
+        async function loadJikan(category = 'anime') {
+            jikanStatus.className = 'loading';
+            jikanStatus.textContent = 'Memuat data dari Jikan API...';
+            jikanGrid.innerHTML = '';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/jikan/${encodeURIComponent(category)}`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+
+                if (!response.ok) {
+                    throw new Error('Gagal mengambil data dari Jikan API.');
+                }
+
+                const result = await response.json();
+                const items = result.data || [];
+
+                if (items.length === 0) {
+                    jikanStatus.className = 'loading';
+                    jikanStatus.textContent = 'Data Jikan belum tersedia saat ini.';
+                    return;
+                }
+
+                jikanStatus.className = 'hidden';
+                jikanGrid.innerHTML = items.map(item => `
+                    <div class="media-card">
+                        ${item.thumbnail_url
+                            ? `<img class="media-thumb" src="${escapeHtml(item.thumbnail_url)}" alt="${escapeHtml(item.title)}">`
+                            : `<div class="media-thumb" style="display:flex;align-items:center;justify-content:center;color:#64748b;font-size:0.85rem;">No Thumbnail</div>`
+                        }
+                        <div class="media-body">
+                            <div class="media-title">${escapeHtml(item.title)}</div>
+                            <div class="media-meta">${escapeHtml(item.type)} &bull; ${escapeHtml(item.genre)} &bull; ⭐ ${escapeHtml(item.rating)}</div>
+                            <p class="media-desc">${escapeHtml(truncateText(item.description, 120))}</p>
+                        </div>
+                        <div class="media-actions">
+                            <a href="${escapeHtml(item.source_url || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="width: 100%; text-align: center;">
+                                Lihat di MyAnimeList
+                            </a>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                jikanStatus.className = 'alert alert-error';
+                jikanStatus.textContent = 'Gagal memuat data dari Jikan API. Silakan coba beberapa saat lagi.';
+            }
+        }
+
+        jikanTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                jikanTabs.forEach(t => {
+                    t.classList.remove('btn-primary');
+                    t.classList.add('btn-secondary');
+                });
+                tab.classList.remove('btn-secondary');
+                tab.classList.add('btn-primary');
+
+                loadJikan(tab.dataset.category);
+            });
+        });
+
         searchBtn.addEventListener('click', () => loadMedia(searchInput.value.trim()));
         searchInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') loadMedia(searchInput.value.trim());
@@ -250,6 +340,7 @@
 
         loadUserNavbar();
         loadMedia();
+        loadJikan('anime');
     </script>
 </body>
 </html>
