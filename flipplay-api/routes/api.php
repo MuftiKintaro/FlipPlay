@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\JikanController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\QuizController; // [UAP QUIZ] Import QuizController
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -44,6 +45,13 @@ Route::middleware('auth:api')->group(function () {
     Route::get('/users/{user}/collection', [UserController::class, 'collection']);
     Route::post('/users/{user}/collection', [UserController::class, 'addToCollection']);
     Route::delete('/users/{user}/collection/{media}', [UserController::class, 'removeFromCollection']);
+
+    // [UAP QUIZ] Endpoint Quiz: Media Title Guessing (wajib JWT token, identitas user dari auth('api'))
+    Route::prefix('quiz')->group(function () {
+        Route::post('/questions', [QuizController::class, 'generate']);
+        Route::post('/questions/{question}/answer', [QuizController::class, 'answer']);
+        Route::get('/score', [QuizController::class, 'score']);
+    });
 
     /*
     |----------------------------------------------------------------------

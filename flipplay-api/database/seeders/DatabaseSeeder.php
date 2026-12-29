@@ -22,5 +22,8 @@ class DatabaseSeeder extends Seeder
             'password' => 'password123',
             'role' => 'user',
         ]);
+
+        // [UAP QUIZ] Memanggil MediaSeeder agar katalog memiliki minimal 4 media untuk fitur kuis.
+        $this->call(MediaSeeder::class);
     }
 }

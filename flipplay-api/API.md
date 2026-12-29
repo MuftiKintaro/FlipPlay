@@ -24,3 +24,6 @@
 | `POST` | `/creator/media` | Required | `creator` | Menambahkan media baru (mendukung `multipart/form-data` untuk upload `thumbnail`). |
 | `PUT` / `PATCH` | `/creator/media/{media}` | Required | `creator` | Memperbarui data media / mengganti `thumbnail` (gunakan `POST` + `_method=PATCH` jika memakai `form-data`). |
 | `DELETE` | `/creator/media/{media}` | Required | `creator` | Menghapus media beserta file thumbnail-nya dari storage. |
+| `POST` | `/quiz/questions` | Required | All | **[UAP Quiz]** Membuat 1 soal kuis baru (sinopsis + 4 pilihan judul acak, tanpa jawaban benar & tanpa cover). |
+| `POST` | `/quiz/questions/{question}/answer` | Required | All | **[UAP Quiz]** Menjawab soal kuis milik sendiri (`media_id`). Menolak jawaban kedua (`409`), ID di luar katalog (`422`), dan akses user lain (`403`). |
+| `GET` | `/quiz/score` | Required | All | **[UAP Quiz]** Melihat total skor (jumlah jawaban benar) milik user yang sedang login. |

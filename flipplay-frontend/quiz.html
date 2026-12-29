@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuis Tebak Judul - FlipPlay</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- [UAP QUIZ] Halaman baru khusus fitur Quiz: Media Title Guessing -->
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">FlipPlay</a>
+        <div class="navbar-links">
+            <a href="index.html" class="btn btn-secondary">Katalog</a>
+            <a href="quiz.html" class="btn btn-primary">Kuis</a>
+            <a href="profile.html" class="btn btn-secondary">Profil & Koleksi</a>
+            <a href="studio.html" id="studio-link" class="btn btn-secondary hidden">Creator Studio</a>
+            <span id="user-badge" class="user-badge hidden"></span>
+            <button id="logout-btn" class="btn btn-danger hidden">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container quiz-container">
+        <div id="quiz-alert" class="alert hidden"></div>
+        <div id="loading-guard" class="loading">Memeriksa sesi login...</div>
+
+        <div id="quiz-content" class="hidden">
+            <!-- Header & Skor Pengguna -->
+            <div class="card quiz-header-card">
+                <div>
+                    <h1 style="font-size: 1.5rem; color: #38bdf8;">Kuis Tebak Judul Media</h1>
+                    <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 0.25rem;">
+                        Baca sinopsis di bawah ini dan tebak judul media yang tepat dari empat pilihan.
+                    </p>
+                </div>
+                <div class="quiz-score-box">
+                    <span class="quiz-score-label">Skor Saya</span>
+                    <span id="quiz-score" class="quiz-score-value">0</span>
+                </div>
+            </div>
+
+            <!-- Area Soal -->
+            <div class="card" style="margin-top: 1.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                    <h2 style="font-size: 1.15rem; color: #e2e8f0;">Soal Saat Ini</h2>
+                    <!-- Pengguna boleh mengambil soal baru kapan saja meskipun soal sebelumnya belum dijawab -->
+                    <button id="new-question-btn" class="btn btn-primary">Ambil Soal Baru</button>
+                </div>
+
+                <div id="question-status" class="loading">
+                    Klik tombol "Ambil Soal Baru" untuk mulai bermain.
+                </div>
+
+                <!-- [UAP QUIZ] Sebelum soal dijawab, HANYA menampilkan sinopsis dan 4 pilihan judul tanpa cover media -->
+                <div id="question-area" class="hidden">
+                    <div class="quiz-synopsis-box">
+                        <div class="quiz-synopsis-label">Sinopsis</div>
+                        <p id="question-synopsis" class="quiz-synopsis-text"></p>
+                    </div>
+
+                    <div id="options-grid" class="quiz-options-grid"></div>
+                </div>
+
+                <!-- [UAP QUIZ] Hasil jawaban & judul yang benar baru ditampilkan SETELAH API menjawab merespons -->
+                <div id="result-box" class="quiz-result-box hidden">
+                    <div id="result-status" class="quiz-result-title"></div>
+                    <p id="result-detail" class="quiz-result-detail"></p>
+                    <img id="result-cover" class="quiz-result-cover hidden" alt="Cover media yang benar">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        const loadingGuard = document.getElementById('loading-guard');
+        const quizContent = document.getElementById('quiz-content');
+        const quizAlert = document.getElementById('quiz-alert');
+        const userBadge = document.getElementById('user-badge');
+        const studioLink = document.getElementById('studio-link');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        const scoreValueEl = document.getElementById('quiz-score');
+        const newQuestionBtn = document.getElementById('new-question-btn');
+        const questionStatus = document.getElementById('question-status');
+        const questionArea = document.getElementById('question-area');
+        const questionSynopsis = document.getElementById('question-synopsis');
+        const optionsGrid = document.getElementById('options-grid');
+
+        const resultBox = document.getElementById('result-box');
+        const resultStatus = document.getElementById('result-status');
+        const resultDetail = document.getElementById('result-detail');
+        const resultCover = document.getElementById('result-cover');
+
+        let currentQuestionId = null;
+        let isQuestionAnswered = false;
+        let isSubmittingAnswer = false;
+
+        function escapeHtml(value) {
+            const div = document.createElement('div');
+            div.textContent = value ?? '';
+            return div.innerHTML;
+        }
+
+        function showAlert(message, type = 'error') {
+            quizAlert.className = `alert alert-${type}`;
+            quizAlert.textContent = message;
+            quizAlert.classList.remove('hidden');
+        }
+
+        function clearAlert() {
+            quizAlert.className = 'alert hidden';
+            quizAlert.textContent = '';
+        }
+
+        function resetResultBox() {
+            resultBox.className = 'quiz-result-box hidden';
+            resultStatus.textContent = '';
+            resultDetail.textContent = '';
+            resultCover.removeAttribute('src');
+            resultCover.classList.add('hidden');
+        }
+
+        function redirectToLogin() {
+            removeToken();
+            window.location.href = 'login.html';
+        }
+
+        // [UAP QUIZ] Verifikasi sesi JWT pengguna melalui GET /api/me
+        async function initAuth() {
+            const token = getToken();
+            if (!token) {
+                redirectToLogin();
+                return false;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/me`, {
+                    headers: getAuthHeaders(false),
+                });
+
+                if (response.status === 401) {
+                    redirectToLogin();
+                    return false;
+                }
+
+                if (!response.ok) {
+                    loadingGuard.classList.add('hidden');
+                    showAlert('Gagal memverifikasi sesi login ke server API.');
+                    return false;
+                }
+
+                const result = await response.json();
+                const user = result.user;
+
+                userBadge.textContent = `${user.name} (${user.role})`;
+                userBadge.classList.remove('hidden');
+                logoutBtn.classList.remove('hidden');
+
+                if (user.role === 'creator') {
+                    studioLink.classList.remove('hidden');
+                }
+
+                loadingGuard.classList.add('hidden');
+                quizContent.classList.remove('hidden');
+                return true;
+            } catch (error) {
+                loadingGuard.classList.add('hidden');
+                showAlert('Gagal terhubung ke server API.');
+                return false;
+            }
+        }
+
+        // [UAP QUIZ] Ambil skor milik pengguna sendiri melalui GET /api/quiz/score
+        async function loadScore() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/quiz/score`, {
+                    headers: getAuthHeaders(false),
+                });
+
+                if (response.status === 401) {
+                    redirectToLogin();
+                    return;
+                }
+
+                if (!response.ok) return;
+
+                const result = await response.json();
+                scoreValueEl.textContent = result.data?.score ?? 0;
+            } catch (error) {
+                console.error('Gagal memuat skor kuis:', error);
+            }
+        }
+
+        // [UAP QUIZ] Ambil soal baru melalui POST /api/quiz/questions
+        async function fetchNewQuestion() {
+            clearAlert();
+            resetResultBox();
+
+            currentQuestionId = null;
+            isQuestionAnswered = false;
+            isSubmittingAnswer = false;
+
+            questionArea.classList.add('hidden');
+            questionStatus.className = 'loading';
+            questionStatus.textContent = 'Mengambil soal baru...';
+            questionStatus.classList.remove('hidden');
+
+            newQuestionBtn.disabled = true;
+            newQuestionBtn.textContent = 'Memuat...';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/quiz/questions`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(false),
+                });
+
+                if (response.status === 401) {
+                    redirectToLogin();
+                    return;
+                }
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    questionStatus.className = 'alert alert-error';
+                    questionStatus.textContent = result.message || 'Gagal mengambil soal kuis.';
+                    return;
+                }
+
+                const question = result.data;
+                currentQuestionId = question.id;
+
+                // Tampilkan HANYA sinopsis dan 4 pilihan judul tanpa cover/gambar media
+                questionSynopsis.textContent = question.synopsis;
+                optionsGrid.innerHTML = question.options.map(option => `
+                    <button
+                        type="button"
+                        class="quiz-option-btn"
+                        data-media-id="${escapeHtml(option.id)}"
+                    >
+                        ${escapeHtml(option.title)}
+                    </button>
+                `).join('');
+
+                optionsGrid.querySelectorAll('.quiz-option-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        submitAnswer(Number(btn.dataset.mediaId), btn);
+                    });
+                });
+
+                questionStatus.classList.add('hidden');
+                questionArea.classList.remove('hidden');
+            } catch (error) {
+                questionStatus.className = 'alert alert-error';
+                questionStatus.textContent = 'Gagal terhubung ke server API.';
+            } finally {
+                newQuestionBtn.disabled = false;
+                newQuestionBtn.textContent = 'Ambil Soal Baru';
+            }
+        }
+
+        // [UAP QUIZ] Kirim ID media pilihan ke POST /api/quiz/questions/{id}/answer
+        // Penentuan benar/salah sepenuhnya dilakukan oleh backend.
+        async function submitAnswer(mediaId, selectedButton) {
+            if (!currentQuestionId || isQuestionAnswered || isSubmittingAnswer) return;
+
+            clearAlert();
+            isSubmittingAnswer = true;
+
+            const allButtons = Array.from(optionsGrid.querySelectorAll('.quiz-option-btn'));
+            allButtons.forEach(btn => btn.disabled = true);
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/quiz/questions/${currentQuestionId}/answer`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({ media_id: mediaId }),
+                });
+
+                if (response.status === 401) {
+                    redirectToLogin();
+                    return;
+                }
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    showAlert(result.message || 'Gagal mengirim jawaban.', 'error');
+                    if (response.status === 409 || response.status === 403) {
+                        isQuestionAnswered = true;
+                    } else {
+                        allButtons.forEach(btn => btn.disabled = false);
+                    }
+                    return;
+                }
+
+                const data = result.data;
+                isQuestionAnswered = true;
+
+                // Perbarui skor dari respons backend
+                if (typeof data.score === 'number') {
+                    scoreValueEl.textContent = data.score;
+                } else {
+                    await loadScore();
+                }
+
+                // Tandai tombol pilihan benar dan pilihan pengguna setelah dijawab
+                allButtons.forEach(btn => {
+                    const btnMediaId = Number(btn.dataset.mediaId);
+                    if (btnMediaId === Number(data.correct_media.id)) {
+                        btn.classList.add('is-correct');
+                    } else if (btn === selectedButton && !data.is_correct) {
+                        btn.classList.add('is-wrong');
+                    }
+                });
+
+                // Tampilkan status benar/salah dan judul yang benar (cover baru ditampilkan setelah dijawab)
+                resultBox.className = `quiz-result-box ${data.is_correct ? 'is-correct' : 'is-wrong'}`;
+                resultStatus.textContent = data.is_correct ? 'Benar!' : 'Salah!';
+                resultDetail.textContent = `Judul yang benar adalah "${data.correct_media.title}".`;
+
+                if (data.correct_media.thumbnail_url) {
+                    resultCover.src = data.correct_media.thumbnail_url;
+                    resultCover.alt = data.correct_media.title;
+                    resultCover.classList.remove('hidden');
+                }
+            } catch (error) {
+                showAlert('Gagal terhubung ke server API saat mengirim jawaban.', 'error');
+                allButtons.forEach(btn => btn.disabled = false);
+            } finally {
+                isSubmittingAnswer = false;
+            }
+        }
+
+        newQuestionBtn.addEventListener('click', fetchNewQuestion);
+
+        logoutBtn.addEventListener('click', async () => {
+            logoutBtn.disabled = true;
+            logoutBtn.textContent = 'Logging out...';
+
+            try {
+                await fetch(`${API_BASE_URL}/auth/logout`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(false),
+                });
+            } finally {
+                redirectToLogin();
+            }
+        });
+
+        (async () => {
+            const allowed = await initAuth();
+            if (allowed) {
+                await loadScore();
+                await fetchNewQuestion();
+            }
+        })();
+    </script>
+</body>
+</html>

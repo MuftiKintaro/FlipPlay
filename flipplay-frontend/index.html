@@ -117,6 +117,8 @@
                 currentUser = result.user;
 
                 let linksHtml = `<span class="user-badge">${escapeHtml(currentUser.name)} (${escapeHtml(currentUser.role)})</span>`;
+                // [UAP QUIZ] Menambahkan link menu Kuis untuk pengguna yang sudah login
+                linksHtml += `<a href="quiz.html" class="btn btn-secondary">Kuis</a>`;
                 linksHtml += `<a href="profile.html" class="btn btn-secondary">Profil & Koleksi</a>`;
 
                 // Menu Creator Studio HANYA ditampilkan untuk role creator
