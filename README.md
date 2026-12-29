@@ -81,10 +81,9 @@ Base URL lokal (default Laravel): `http://localhost:8000/api`
 ## Instalasi & Menjalankan Lokal
 
 ### 1. Clone Repositori
-
 ```bash
-git clone <URL_REPOSITORY_GITHUB_KAMU>
-cd flipplay-project
+git clone [https://github.com/MuftiKintaro/FlipPlay.git](https://github.com/MuftiKintaro/FlipPlay.git)
+cd FlipPlay
 
 ```
 
@@ -143,8 +142,8 @@ Buka folder `flipplay-frontend`, pastikan base URL API mengarah ke `http://local
 
 ## Identitas
 
-* **Nama**: *(Isi Nama Kamu)*
-* **NIM**: *(Isi NIM Kamu)*
+* **Nama**: *Muhammad Mufti Kintaro*
+* **NIM**: *202410370110062*
 
 ```
 
